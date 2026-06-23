@@ -122,4 +122,14 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  .lesson-content :where(button) {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors;
+    cursor: pointer;
+  }
+
+  .lesson-content :where(button:disabled) {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
 }

@@ -3,120 +3,50 @@
 import { useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { GlobeIcon, MessageSquareIcon } from "lucide-react";
+import { MessageSquareIcon } from "lucide-react";
 
+import { Lesson } from "@/components/lesson";
 import {
   Conversation,
   ConversationContent,
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import {
-  Message,
-  MessageContent,
-  MessageResponse,
-} from "@/components/ai-elements/message";
-import {
-  Reasoning,
-  ReasoningContent,
-  ReasoningTrigger,
-} from "@/components/ai-elements/reasoning";
-import {
-  Source,
-  Sources,
-  SourcesContent,
-  SourcesTrigger,
-} from "@/components/ai-elements/sources";
-import {
-  Attachment,
-  AttachmentPreview,
-  AttachmentRemove,
-  Attachments,
-} from "@/components/ai-elements/attachments";
+import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
-  PromptInputActionAddAttachments,
-  PromptInputActionMenu,
-  PromptInputActionMenuContent,
-  PromptInputActionMenuTrigger,
   PromptInputBody,
-  PromptInputButton,
   PromptInputFooter,
-  PromptInputHeader,
   type PromptInputMessage,
-  PromptInputSelect,
-  PromptInputSelectContent,
-  PromptInputSelectItem,
-  PromptInputSelectTrigger,
-  PromptInputSelectValue,
   PromptInputSubmit,
   PromptInputTextarea,
-  PromptInputTools,
-  usePromptInputAttachments,
 } from "@/components/ai-elements/prompt-input";
-import { Spinner } from "@/components/ui/spinner";
-
-const models = [
-  { id: "openai/gpt-4o", name: "GPT-4o" },
-  { id: "openai/gpt-4o-mini", name: "GPT-4o mini" },
-  { id: "anthropic/claude-sonnet-4", name: "Claude Sonnet 4" },
-];
-
-function PromptAttachments() {
-  const attachments = usePromptInputAttachments();
-
-  if (attachments.files.length === 0) {
-    return null;
-  }
-
-  return (
-    <Attachments variant="inline">
-      {attachments.files.map((file) => (
-        <Attachment
-          data={file}
-          key={file.id}
-          onRemove={() => attachments.remove(file.id)}
-        >
-          <AttachmentPreview />
-          <AttachmentRemove />
-        </Attachment>
-      ))}
-    </Attachments>
-  );
-}
+import { Shimmer } from "@/components/ai-elements/shimmer";
+import { getMessageText } from "@/lib/messages";
 
 export default function ChatPage() {
   const [text, setText] = useState("");
-  const [model, setModel] = useState(models[0].id);
-  const [webSearch, setWebSearch] = useState(false);
 
   const { messages, sendMessage, status, stop } = useChat({
     transport: new DefaultChatTransport({ api: "/api/chat" }),
   });
 
-  const handleSubmit = (message: PromptInputMessage) => {
-    const hasText = Boolean(message.text);
-    const hasAttachments = Boolean(message.files?.length);
+  console.log(messages);
 
-    if (!(hasText || hasAttachments)) {
+  const handleSubmit = (message: PromptInputMessage) => {
+    if (!message.text.trim()) {
       return;
     }
 
-    sendMessage(
-      {
-        text: message.text || "Sent with attachments",
-        files: message.files,
-      },
-      { body: { model, webSearch } }
-    );
+    sendMessage({ text: message.text });
     setText("");
   };
 
   const lastMessageId = messages.at(-1)?.id;
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4">
-      <Conversation>
+    <main className="mx-auto flex h-svh max-h-svh w-full max-w-3xl flex-col gap-4 overflow-hidden p-4">
+      <Conversation className="min-h-0">
         <ConversationContent>
           {messages.length === 0 ? (
             <ConversationEmptyState
@@ -126,58 +56,26 @@ export default function ChatPage() {
             />
           ) : (
             messages.map((message) => {
-              const sourceCount = message.parts.filter(
-                (part) => part.type === "source-url"
-              ).length;
+              const content = getMessageText(message);
+              const isStreamingLesson =
+                message.role === "assistant" &&
+                status === "streaming" &&
+                message.id === lastMessageId;
 
               return (
-                <Message from={message.role} key={message.id}>
-                  <MessageContent>
-                    {message.role === "assistant" && sourceCount > 0 && (
-                      <Sources>
-                        <SourcesTrigger count={sourceCount} />
-                        <SourcesContent>
-                          {message.parts.map((part, index) =>
-                            part.type === "source-url" ? (
-                              <Source
-                                href={part.url}
-                                key={`${message.id}-source-${index}`}
-                                title={part.title ?? part.url}
-                              />
-                            ) : null
-                          )}
-                        </SourcesContent>
-                      </Sources>
+                <Message
+                  className={message.role === "assistant" ? "max-w-full" : ""}
+                  from={message.role}
+                  key={message.id}
+                >
+                  <MessageContent
+                    className={message.role === "assistant" ? "w-full" : ""}
+                  >
+                    {message.role === "assistant" ? (
+                      <Lesson raw={content} isStreaming={isStreamingLesson} />
+                    ) : (
+                      <p className="whitespace-pre-wrap">{content}</p>
                     )}
-                    {message.parts.map((part, index) => {
-                      const key = `${message.id}-part-${index}`;
-
-                      switch (part.type) {
-                        case "text":
-                          return (
-                            <MessageResponse key={key}>
-                              {part.text}
-                            </MessageResponse>
-                          );
-                        case "reasoning":
-                          return (
-                            <Reasoning
-                              className="w-full"
-                              isStreaming={
-                                status === "streaming" &&
-                                message.id === lastMessageId &&
-                                index === message.parts.length - 1
-                              }
-                              key={key}
-                            >
-                              <ReasoningTrigger />
-                              <ReasoningContent>{part.text}</ReasoningContent>
-                            </Reasoning>
-                          );
-                        default:
-                          return null;
-                      }
-                    })}
                   </MessageContent>
                 </Message>
               );
@@ -186,7 +84,7 @@ export default function ChatPage() {
           {status === "submitted" && (
             <Message from="assistant">
               <MessageContent>
-                <Spinner />
+                <Shimmer>Thinking...</Shimmer>
               </MessageContent>
             </Message>
           )}
@@ -194,10 +92,7 @@ export default function ChatPage() {
         <ConversationScrollButton />
       </Conversation>
 
-      <PromptInput globalDrop multiple onSubmit={handleSubmit}>
-        <PromptInputHeader>
-          <PromptAttachments />
-        </PromptInputHeader>
+      <PromptInput className="shrink-0" onSubmit={handleSubmit}>
         <PromptInputBody>
           <PromptInputTextarea
             onChange={(event) => setText(event.target.value)}
@@ -206,34 +101,6 @@ export default function ChatPage() {
           />
         </PromptInputBody>
         <PromptInputFooter>
-          <PromptInputTools>
-            <PromptInputActionMenu>
-              <PromptInputActionMenuTrigger />
-              <PromptInputActionMenuContent>
-                <PromptInputActionAddAttachments />
-              </PromptInputActionMenuContent>
-            </PromptInputActionMenu>
-            <PromptInputButton
-              onClick={() => setWebSearch((value) => !value)}
-              tooltip={{ content: "Search the web" }}
-              variant={webSearch ? "default" : "ghost"}
-            >
-              <GlobeIcon />
-              <span>Search</span>
-            </PromptInputButton>
-            <PromptInputSelect onValueChange={setModel} value={model}>
-              <PromptInputSelectTrigger>
-                <PromptInputSelectValue />
-              </PromptInputSelectTrigger>
-              <PromptInputSelectContent>
-                {models.map((item) => (
-                  <PromptInputSelectItem key={item.id} value={item.id}>
-                    {item.name}
-                  </PromptInputSelectItem>
-                ))}
-              </PromptInputSelectContent>
-            </PromptInputSelect>
-          </PromptInputTools>
           <PromptInputSubmit onStop={stop} status={status} />
         </PromptInputFooter>
       </PromptInput>

@@ -29,7 +29,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col font-sans">
+      <body className="flex h-full overflow-hidden flex-col font-sans">
         <TooltipProvider>{children}</TooltipProvider>
         <Toaster />
       </body>
